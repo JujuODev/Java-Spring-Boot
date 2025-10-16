@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor Global de Regimes</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1><span class="icon">&#128065;</span>Minha Pequena Ditadura</h1>
+    </header>
+
+    <main>
+        <section class="form-section">
+            <h2>Registrar Nova Ditadura</h2>
+            <form id="regime-form">
+                <input type="hidden" id="regime-id">
+                <div class="form-group">
+                    <label for="nome">Nome da Ditadura</label>
+                    <input type="text" id="nome" placeholder="ex: Italia Fascista" required>
+                </div>
+                <div class="form-group">
+                    <label for="pais">País</label>
+                    <input type="text" id="pais" placeholder="ex: Italia" required>
+                </div>
+                <div class="form-group">
+                    <label for="lider">Líder</label>
+                    <input type="text" id="lider" placeholder="ex: Benito Mussolini" required>
+                </div>
+                <div class="form-buttons">
+                    <button type="submit" class="btn btn-primary">Salvar Ditadura</button>
+                    <button type="button" id="clear-btn" class="btn btn-secondary">Limpar</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="list-section">
+            <h2>Ditaduras Monitorados</h2>
+            <div class="table-container">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nome da Ditadura</th>
+                        <th>País</th>
+                        <th>Líder</th>
+                        <th>Ações</th>
+                    </tr>
+                    </thead>
+                    <tbody id="regime-table-body">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // NOTE: Assumindo que seu controller está em /ditadura
+        const API_URL = 'http://localhost:8081/ditadura';
+
+        const form = document.getElementById('regime-form');
+        const regimeIdInput = document.getElementById('regime-id');
+        const nomeInput = document.getElementById('nome');
+        const paisInput = document.getElementById('pais');
+        const liderInput = document.getElementById('lider');
+        const clearBtn = document.getElementById('clear-btn');
+        const regimeTableBody = document.getElementById('regime-table-body');
+
+        const fetchDitaduras = async () => {
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error('A resposta da rede não foi bem-sucedida');
+                const ditaduras = await response.json();
+
+                regimeTableBody.innerHTML = '';
+                if (ditaduras.length === 0) {
+                    regimeTableBody.innerHTML = '<tr><td colspan="5" class="no-data">Nenhum regime está sendo monitorado no momento.</td></tr>';
+                } else {
+                    ditaduras.forEach(ditadura => {
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td>${ditadura.id}</td>
+                            <td>${ditadura.nome}</td>
+                            <td>${ditadura.pais}</td>
+                            <td>${ditadura.lider}</td>
+                            <td class="actions">
+                                <button class="btn-action btn-edit">Editar</button>
+                                <button class="btn-action btn-delete" data-nome="${ditadura.nome}">Excluir</button>
+                            </td>
+                        `;
+                        row.querySelector('.btn-edit').addEventListener('click', () => handleEdit(ditadura));
+                        regimeTableBody.appendChild(row);
+                    });
+                }
+            } catch (error) {
+                console.error('Falha ao buscar regimes:', error);
+                regimeTableBody.innerHTML = '<tr><td colspan="5" class="no-data">Erro ao carregar os dados.</td></tr>';
+            }
+        };
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const regimeData = {
+                nome: nomeInput.value,
+                pais: paisInput.value,
+                lider: liderInput.value,
+            };
+            const regimeId = regimeIdInput.value;
+            const isUpdating = regimeId !== '';
+            const url = isUpdating ? `${API_URL}/${regimeId}` : API_URL;
+            const method = isUpdating ? 'PUT' : 'POST';
+            try {
+                await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(regimeData),
+                });
+                clearForm();
+                fetchDitaduras();
+            } catch (error) {
+                alert('Não foi possível salvar o regime. Verifique o console para mais detalhes.');
+            }
+        });
+
+        regimeTableBody.addEventListener('click', async (event) => {
+            if (event.target.classList.contains('btn-delete')) {
+                const nome = event.target.dataset.nome;
+                if (confirm(`Tem certeza que deseja remover o regime "${nome}"?`)) {
+                    try {
+                        await fetch(`${API_URL}?nome=${encodeURIComponent(nome)}`, { method: 'DELETE' });
+                        fetchDitaduras();
+                    } catch(error) {
+                         alert('Não foi possível remover o regime.');
+                    }
+                }
+            }
+        });
+
+        const handleEdit = (ditadura) => {
+            regimeIdInput.value = ditadura.id;
+            nomeInput.value = ditadura.nome;
+            paisInput.value = ditadura.pais;
+            liderInput.value = ditadura.lider;
+            window.scrollTo(0, 0);
+        };
+
+        const clearForm = () => {
+            form.reset();
+            regimeIdInput.value = '';
+        };
+
+        clearBtn.addEventListener('click', clearForm);
+        fetchDitaduras();
+    });
+</script>
+</body>
+</html>
